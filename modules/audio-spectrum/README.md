@@ -69,6 +69,8 @@ ESP32ではESP Component Registryの`espressif/esp-dsp` **1.8.2**を使用しま
 `manifest_analyzer.json`の`platforms.esp32.dependency`から自動取得されるため、
 ESP-DSPの手動コピーやアプリ側での依存追加は不要です。Registryに接続できる
 ビルド環境が必要です。MacなどESP32以外では従来のC実装を使用します。
+`platforms.esp32`で`esp32/spectrum.c`を、フォールバックの`platforms["..."]`で
+`portable/spectrum.c`を選択します。窓・DC除去・帯域集計は`spectrum.h`で共有しています。
 
 ESP-DSPの複素FFTとビット反転を使い、周期Hann窓、DC除去、32帯域の境界、
 振幅の正規化は従来と共通です。FFTの作業バッファは16バイト境界に配置し、

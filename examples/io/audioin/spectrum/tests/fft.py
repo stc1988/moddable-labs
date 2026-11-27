@@ -7,7 +7,7 @@ import tempfile
 
 with tempfile.TemporaryDirectory() as directory:
     library = str(Path(directory) / "spectrum.so")
-    source = Path(__file__).resolve().parents[5] / "modules/audio-spectrum/spectrum.c"
+    source = Path(__file__).resolve().parents[5] / "modules/audio-spectrum/portable/spectrum.c"
     subprocess.run([
         "cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
         str(source), "-lm", "-o", library,

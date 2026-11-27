@@ -1,7 +1,6 @@
 {
   "modules": { "audio-spectrum/analyzer": "./analyzer" },
   "ffi": {
-    "sources": ["./spectrum.c"],
     "functions": {
       "spectrumAnalyze": {
         "arguments": ["int16_t[512]", "float[32]"],
@@ -11,6 +10,7 @@
   },
   "platforms": {
     "esp32": {
+      "ffi": { "sources": ["./esp32/spectrum.c"] },
       "dependency": [
         {
           "name": "esp-dsp",
@@ -18,6 +18,9 @@
           "includes": ["modules/fft/include", "modules/common/include"]
         }
       ]
+    },
+    "...": {
+      "ffi": { "sources": ["./portable/spectrum.c"] }
     }
   }
 }
