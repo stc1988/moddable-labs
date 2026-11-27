@@ -18,7 +18,9 @@ export default class SpectrumAnalyzer {
   analyze(buffer) {
     if (!(buffer instanceof ArrayBuffer) || buffer.byteLength !== 1024)
       throw new RangeError("expected a 1024-byte PCM ArrayBuffer");
-    this.#ffi.spectrumAnalyze(buffer, this.#levels.buffer);
+    const status = this.#ffi.spectrumAnalyze(buffer, this.#levels.buffer);
+    if (status !== 0)
+      throw new Error(`spectrum analysis failed (${status})`);
     return this.#levels;
   }
 

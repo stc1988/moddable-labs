@@ -19,6 +19,7 @@ const readSizes = [];
 let calls = 0;
 let closed = 0;
 let input;
+let fftStatus = 0;
 class NativeStub {}
 const context = vm.createContext({
   config: {},
@@ -27,6 +28,7 @@ const context = vm.createContext({
       calls++;
       frameCopies.push(new Uint8Array(buffer).slice());
       new Float32Array(output).fill(-40);
+      return fftStatus;
     }
   },
   AudioIn: class {
@@ -112,6 +114,9 @@ assert.throws(() => run("spectrum.start()"), /closed/);
 console.log("PASS: partial frames, latest frame, stop/restart, and close");
 
 run("const analyzer = new SpectrumAnalyzer();");
+fftStatus = -1;
+assert.throws(() => run("analyzer.analyze(new ArrayBuffer(1024))"), /analysis failed/);
+fftStatus = 0;
 assert.throws(() => run("analyzer.analyze(new ArrayBuffer(100))"), /1024/);
 assert.throws(() => run("analyzer.sample(0)"), /elapsed/);
 run("analyzer.levels.fill(-70)");

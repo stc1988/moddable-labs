@@ -1,0 +1,8 @@
+{
+  "build": { "NAME": "audio-spectrum-fft-test" },
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "../../manifest_analyzer.json"
+  ],
+  "modules": { "*": "./main" }
+}

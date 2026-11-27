@@ -65,6 +65,20 @@ const dbfs = analyzer.levels;
 `reset()`で自動感度と配列を初期化できます。`gainDb`で現在の自動感度補正量を取得できます。
 Cの作業領域は静的なので、FFT関数は複数タスクから同時に呼ばないでください。
 
+ESP32ではESP Component Registryの`espressif/esp-dsp` **1.8.2**を使用します。
+`manifest_analyzer.json`の`platforms.esp32.dependency`から自動取得されるため、
+ESP-DSPの手動コピーやアプリ側での依存追加は不要です。Registryに接続できる
+ビルド環境が必要です。MacなどESP32以外では従来のC実装を使用します。
+
+ESP-DSPの複素FFTとビット反転を使い、周期Hann窓、DC除去、32帯域の境界、
+振幅の正規化は従来と共通です。FFTの作業バッファは16バイト境界に配置し、
+毎フレームの確保を避けています。ESP-DSPの共有FFTテーブルは初回解析で初期化し、
+アプリの存続中保持します。ほかの利用者も共有するため`close()`では解放しません。
+同じアプリ内でESP-DSPを併用する場合は、初期化済みテーブルを512点以上にし、
+解析中に共有テーブルを再初期化・解放しないでください。
+512点を超えるFFTも使う場合は、そちらの最大点数で先に共有テーブルを初期化してください。
+初期化やFFT処理に失敗した場合は`analyze()`から例外を通知します。
+
 どちらのクラスも結果配列を再利用します。配列は読み取り用として扱い、
 スペクトログラムなどで履歴を残す場合は`values.slice()`などでコピーしてください。
 音声のフレームも再利用し、描画より入力が速いときは最新の完成フレームを優先します。
@@ -88,9 +102,18 @@ ESP32のDC補正がFFT境界で余分にかからないようにしています�
 ```sh
 python3 examples/io/audioin/spectrum/tests/fft.py
 node examples/io/audioin/spectrum/tests/drawing.mjs
+node "$MODDABLE/tools/test-examples/index.js" esp32/moddable_six --example modules/audio-spectrum/tests/fft
+node "$MODDABLE/tools/test-examples/index.js" esp32/moddable_six --example examples/io/audioin/spectrum
 ```
+
+`tests/fft`は実際のFFI経由で無音・DC除去・既知周波数・振幅・範囲外の音を検証し、
+複数の非整数ビンの音を直接DFTで計算した32帯域の値と比較します。
+ESP32で実行するとESP-DSP側を、simで実行すると従来実装側を検証します。
+実機への書き込みを伴うため、接続するボードに合ったtargetを指定してください。
 
 参照した指針: SDKの`guides/binary`、`guides/implement419`のclose・constructor cleanup、
 `documentation/tools/manifest.md`、`documentation/xs/XS FFI.md`、現行AudioIn実装。
+ESP32依存の指定はSDKの`documentation/devices/esp32.md#idf-components`、
+FFTの呼び出し順は[ESP-DSP公式FFT例](https://github.com/espressif/esp-dsp/blob/v1.8.2/examples/fft/main/dsps_fft_main.c)を参照しています。
 音声入力・FFT専用のGuideはないため、SDKの実装と`examples/io/audioin`を参照しています。
 これはプロジェクト独自のAPIです。

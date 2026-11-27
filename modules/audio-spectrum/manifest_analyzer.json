@@ -5,8 +5,19 @@
     "functions": {
       "spectrumAnalyze": {
         "arguments": ["int16_t[512]", "float[32]"],
-        "returns": "void"
+        "returns": "int32_t"
       }
+    }
+  },
+  "platforms": {
+    "esp32": {
+      "dependency": [
+        {
+          "name": "esp-dsp",
+          "version": "==1.8.2",
+          "includes": ["modules/fft/include", "modules/common/include"]
+        }
+      ]
     }
   }
 }
