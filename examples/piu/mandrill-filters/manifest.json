@@ -1,0 +1,47 @@
+{
+	"include": [
+		"$(MODDABLE)/examples/manifest_base.json",
+		"$(MODDABLE)/examples/manifest_piu.json"
+	],
+	"modules": {
+		"*": [
+			"./main",
+			"./filter",
+			"./filters",
+			"./extras"
+		]
+	},
+	"resources": {
+		"*": "./assets/mandrill.rgb565",
+		"*-mask": [
+			"$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-16"
+		]
+	},
+	"config": {
+		"mandrillAutoTest": false,
+		"mandrillProfile": false
+	},
+	"platforms": {
+		"esp32": {
+			"dependency": [
+				{
+					"name": "esp-dsp",
+					"version": "==1.8.2",
+					"includes": [
+						"modules/dotprod/include",
+						"modules/conv/include",
+						"modules/common/include"
+					]
+				}
+			],
+			"modules": {
+				"*": "./esp32/filters-platform"
+			}
+		},
+		"...": {
+			"modules": {
+				"*": "./portable/filters-platform"
+			}
+		}
+	}
+}
