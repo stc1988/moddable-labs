@@ -1,0 +1,12 @@
+{
+  "modules": { "audio-spectrum/analyzer": "./analyzer" },
+  "ffi": {
+    "sources": ["./spectrum.c"],
+    "functions": {
+      "spectrumAnalyze": {
+        "arguments": ["int16_t[512]", "float[32]"],
+        "returns": "void"
+      }
+    }
+  }
+}

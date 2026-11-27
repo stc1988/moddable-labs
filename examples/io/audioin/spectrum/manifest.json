@@ -1,0 +1,30 @@
+{
+  "build": {
+    "NAME": "audio-spectrum"
+  },
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "$(MODDABLE)/examples/manifest_piu.json",
+    "../../../../modules/audio-spectrum"
+  ],
+  "modules": {
+    "*": "./main"
+  },
+  "resources": {
+    "*-mask": "$(MODDABLE)/examples/assets/fonts/OpenSans-Semibold-16"
+  },
+  "config": {
+    "rotation": 90,
+    "startupSound": false,
+    "led": {
+      "rainbow": false
+    }
+  },
+  "platforms": {
+    "esp32": {
+      "config": {
+        "spectrumSensitivityDb": -10
+      }
+    }
+  }
+}

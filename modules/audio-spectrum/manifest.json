@@ -1,0 +1,8 @@
+{
+  "include": [
+    "./manifest_analyzer.json",
+    "$(MODDABLE)/modules/embedded/io",
+    "$(MODDABLE)/modules/embedded/io/audio/in"
+  ],
+  "modules": { "audio-spectrum": "./microphone" }
+}
