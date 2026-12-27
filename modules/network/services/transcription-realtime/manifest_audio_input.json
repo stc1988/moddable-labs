@@ -1,0 +1,4 @@
+{
+  "include": ["$(EMBEDDED)/io/audio/in"],
+  "modules": { "transcription/input": "./AudioInput" }
+}

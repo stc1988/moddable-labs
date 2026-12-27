@@ -1,0 +1,13 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_net.json",
+    "$(MODULES)/web/websocket"
+  ],
+  "platforms": {
+    "esp32": {
+      "esp32Config": { "CONFIG_LWIP_TCP_SND_BUF_DEFAULT": 24576 }
+    }
+  },
+  "modules": { "transcription/socket": "./SocketProvider" },
+  "data": { "*": ["$(MODULES)/crypt/data/ca236"] }
+}

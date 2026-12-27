@@ -1,0 +1,18 @@
+{
+  "build": {
+    "NAME": "elevenlabs-transcription-realtime"
+  },
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "../../../../../modules/network/services/transcription-realtime",
+    "../../../../../modules/network/services/transcription-realtime/manifest_audio_input.json",
+    "../../../../../modules/network/services/transcription-realtime/providers/elevenlabs"
+  ],
+  "modules": {
+    "*": "./main"
+  },
+  "config": {
+    "api_key": "",
+    "startupSound": false
+  }
+}

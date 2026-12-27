@@ -1,0 +1,9 @@
+{
+  "include": ["../manifest_socket.json"],
+  "modules": {
+    "transcription/elevenlabs": "./elevenlabs"
+  },
+  "data": {
+    "*": ["$(MODULES)/crypt/data/ca233"]
+  }
+}

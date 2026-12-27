@@ -1,9 +1,18 @@
 {
+  "build": {
+    "NAME": "openai-transcription-realtime"
+  },
   "include": [
     "$(MODDABLE)/examples/manifest_base.json",
-    "../../../../../modules/network/services/AudioTranscription/manifest.json"
+    "../../../../../modules/network/services/transcription-realtime",
+    "../../../../../modules/network/services/transcription-realtime/manifest_audio_input.json",
+    "../../../../../modules/network/services/transcription-realtime/providers/openai"
   ],
   "modules": {
     "*": "./main"
+  },
+  "config": {
+    "api_key": "",
+    "startupSound": false
   }
 }

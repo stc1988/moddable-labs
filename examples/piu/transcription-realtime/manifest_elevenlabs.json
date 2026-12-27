@@ -1,0 +1,10 @@
+{
+  "build": { "NAME": "piu-elevenlabs-transcription" },
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "./manifest_ui.json",
+    "../../../modules/network/services/transcription-realtime/providers/elevenlabs"
+  ],
+  "modules": { "provider": "./elevenlabs" },
+  "config": { "service": "ElevenLabs" }
+}

@@ -1,5 +1,5 @@
-import config from "mc/config";
 import GoogleGeminiLiveModel from "googleGeminiLiveModel";
+import config from "mc/config";
 
 const audioPrefix = Object.freeze(
   new Uint8Array(

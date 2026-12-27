@@ -1,12 +1,26 @@
 import AudioTranscription from "AudioTranscription";
+import config from "mc/config";
+import AudioInput from "transcription/input";
+import OpenAI from "transcription/openai";
 
-const chat = new AudioTranscription({
-  specifier: "openAIRealtimeTranscription",
-  onStateChanged(state) {
-    trace(`State: ${AudioTranscription.states[state]} ${this.error ?? ""}\n`);
-  },
-  onInputTranscript(text) {
-    trace(`User: ${text}\n`);
-  },
-});
-chat.connect();
+if (!config.api_key) {
+  trace("Set api_key to start microphone transcription.\n");
+} else {
+  const stt = new AudioTranscription({
+    provider: OpenAI,
+    input: AudioInput,
+    apiKey: config.api_key,
+    language: "ja",
+    vad: true,
+    onReady() {
+      trace("Listening...\n");
+    },
+    onTranscript(text, partial) {
+      trace(`${partial ? "Partial" : "Final"}: ${text}\n`);
+    },
+    onError(error) {
+      trace(`${error.message}\n`);
+    },
+  });
+  stt.start();
+}

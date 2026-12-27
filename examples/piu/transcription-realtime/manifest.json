@@ -1,0 +1,10 @@
+{
+  "build": { "NAME": "piu-openai-transcription" },
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "./manifest_ui.json",
+    "../../../modules/network/services/transcription-realtime/providers/openai"
+  ],
+  "modules": { "provider": "./openai" },
+  "config": { "service": "OpenAI" }
+}

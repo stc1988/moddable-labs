@@ -1,0 +1,6 @@
+{
+  "include": ["../manifest_socket.json"],
+  "modules": {
+    "transcription/openai": "./openai"
+  }
+}

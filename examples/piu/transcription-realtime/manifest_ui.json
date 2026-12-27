@@ -1,0 +1,18 @@
+{
+  "build": {
+    "STT": "../../../modules/network/services/transcription-realtime"
+  },
+  "include": [
+    "$(MODDABLE)/examples/manifest_piu.json",
+    "$(COMMODETTO)/manifest_cfeft.json",
+    "$(STT)",
+    "$(STT)/manifest_audio_input.json"
+  ],
+  "modules": { "*": ["./main", "./transcript"] },
+  "data": { "*": "./assets/MPLUS1-Medium.ttf" },
+  "creation": {
+    "chunk": { "initial": 262144, "incremental": 0 },
+    "heap": { "initial": 6144, "incremental": 0 }
+  },
+  "config": { "api_key": "", "startupSound": false }
+}

@@ -1,0 +1,11 @@
+{
+  "include": ["$(MODDABLE)/examples/manifest_base.json", ".."],
+  "defines": { "main": { "async": 1 } },
+  "modules": {
+    "*": "./main",
+    "WebSocket": "./mock",
+    "transcription/socket": "../providers/SocketProvider",
+    "transcription/openai": "../providers/openai/openai",
+    "transcription/elevenlabs": "../providers/elevenlabs/elevenlabs"
+  }
+}
