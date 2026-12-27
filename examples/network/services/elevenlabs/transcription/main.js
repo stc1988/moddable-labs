@@ -4,14 +4,19 @@ import Resource from "Resource";
 
 const apiKey = config.api_key;
 
-const audio = new Resource("speech1.wav");
-
-try {
-  const audioTranscription = await transcription({
-    apiKey,
-    audio,
-  });
-  trace(`${audioTranscription}\n`);
-} catch (error) {
-  trace(`API Error: ${error.status} - ${error.statusText}`);
+if (!apiKey || apiKey === "YOUR-API-KEY") {
+  trace("Set api_key to run the transcription example.\n");
+} else {
+  try {
+    const audio = new Resource("speech1.wav");
+    const audioTranscription = await transcription({
+      apiKey,
+      audio,
+      language: "en",
+    });
+    trace(`${audioTranscription}\n`);
+  } catch (error) {
+    trace(`${error.name}: ${error.message}\n`);
+    if (error.detail != null) trace(`${JSON.stringify(error.detail)}\n`);
+  }
 }

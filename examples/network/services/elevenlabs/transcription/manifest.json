@@ -1,16 +1,13 @@
 {
   "include": [
     "$(MODDABLE)/examples/manifest_base.json",
-    "../transcription/manifest_transcription.json"
+    "./manifest_transcription.json"
   ],
   "modules": {
     "*": "./main"
   },
   "data": {
-    "*": [
-      "$(MODULES)/crypt/data/ca233",
-      "../../../../../examples/assets/sound/speech1.wav"
-    ]
+    "*": ["../../../../assets/sound/speech1.wav"]
   },
   "defines": {
     "main": {
@@ -19,5 +16,8 @@
   },
   "config": {
     "api_key": "YOUR-API-KEY"
+  },
+  "build": {
+    "NAME": "elevenlabs-transcription"
   }
 }

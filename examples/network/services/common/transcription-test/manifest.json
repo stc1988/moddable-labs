@@ -1,0 +1,13 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "../manifest_multipart.json"
+  ],
+  "modules": {
+    "*": ["./main", "../api-error"],
+    "openai": "../../openai/transcription/transcription",
+    "elevenlabs": "../../elevenlabs/transcription/transcription"
+  },
+  "data": { "*": "../../../../assets/sound/speech1.wav" },
+  "defines": { "main": { "async": 1 } }
+}

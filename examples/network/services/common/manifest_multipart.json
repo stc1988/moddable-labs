@@ -1,0 +1,12 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_net.json",
+    "$(MODULES)/base/uuid",
+    "$(MODULES)/data/text/encoder",
+    "$(MODULES)/data/text/decoder",
+    "$(EMBEDDED)/network/https/client"
+  ],
+  "modules": {
+    "*": "./multipart"
+  }
+}

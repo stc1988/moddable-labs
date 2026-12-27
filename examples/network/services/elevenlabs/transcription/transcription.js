@@ -1,58 +1,32 @@
-import { fetch, Headers } from "fetch";
-import UUID from "uuid";
+import { postMultipart } from "multipart";
+import { parseTranscript } from "api-error";
 
 // API specification: https://elevenlabs.io/docs/api-reference/speech-to-text/convert
 
-async function transcription(options) {
-  const { apiKey, audio } = options;
-  const model = options.model ?? "scribe_v1";
-  const language = options.language ?? "en";
+export default async function transcription(options) {
+  const {
+    apiKey,
+    audio,
+    language,
+    raw,
+    filename = "speech.wav",
+    mimeType = "audio/wav",
+  } = options;
+  const model = options.model ?? "scribe_v2";
+  if (!apiKey || apiKey === "YOUR-API-KEY" || /[\r\n]/.test(apiKey))
+    throw new TypeError("Set a valid ElevenLabs api_key");
 
-  const boundary = `--------------------------${UUID().replaceAll("-", "").substring(0, 22)}`;
-  const header =
-    `--${boundary}\r\n` +
-    `Content-Disposition: form-data; name="model_id"\r\n\r\n${model}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Disposition: form-data; name="language_code"\r\n\r\n${language}\r\n` +
-    `--${boundary}\r\n` +
-    'Content-Disposition: form-data; name="file"; filename="speak.wav"\r\n' +
-    "Content-Type: application/octet-stream\r\n\r\n";
-  const footer = `\r\n--${boundary}--\r\n`;
-
-  const bodyView = new Uint8Array(
-    new ArrayBuffer(header.length + audio.byteLength + footer.length),
-  );
-  let offset = 0;
-  bodyView.set(new Uint8Array(ArrayBuffer.fromString(header)), offset);
-  offset += header.length;
-  bodyView.set(new Uint8Array(audio), offset);
-  offset += audio.byteLength;
-  bodyView.set(new Uint8Array(ArrayBuffer.fromString(footer)), offset);
-
-  const response = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-    method: "POST",
-    headers: new Headers([
-      ["Content-Type", `multipart/form-data; boundary=${boundary}`],
-      ["xi-api-key", `${apiKey}`],
-    ]),
-    body: bodyView.buffer,
+  const response = await postMultipart({
+    host: "api.elevenlabs.io",
+    path: "/v1/speech-to-text",
+    headers: [["xi-api-key", apiKey]],
+    fields: {
+      model_id: model,
+      language_code: language,
+      tag_audio_events: options.tagAudioEvents ?? false,
+      timestamps_granularity: options.timestampsGranularity ?? "none",
+    },
+    file: { name: "file", filename, type: mimeType, data: audio },
   });
-
-  if (response.status === 200) {
-    const obj = await response.json();
-    return obj.text;
-  }
-  const obj = await response.json();
-  throw new APIError(response.status, response.statusText, obj);
+  return parseTranscript("ElevenLabs", response, raw);
 }
-
-class APIError extends Error {
-  constructor(status, statusText, obj) {
-    super(`ElevenLabs API Error: ${status} ${statusText}`);
-    this.status = status;
-    this.statusText = statusText;
-    this.detail = obj.error;
-  }
-}
-
-export default transcription;

@@ -1,61 +1,54 @@
-import { fetch, Headers } from "fetch";
-import UUID from "uuid";
+import { postMultipart } from "multipart";
+import { parseTranscript } from "api-error";
 
-// API specification: https://platform.openai.com/docs/api-reference/audio/createTranscription
+// API specification: https://developers.openai.com/api/docs/guides/speech-to-text
 
-async function transcription(options) {
-  const { apiKey, audio } = options;
-  const model = options.model ?? "whisper-1";
-  const language = options.language ?? "ja";
+export default async function transcription(options) {
+  const {
+    apiKey,
+    audio,
+    language,
+    raw,
+    filename = "speech.wav",
+    mimeType = "audio/wav",
+  } = options;
+  const model = options.model ?? "gpt-transcribe";
+  if (!apiKey || apiKey === "YOUR-API-KEY" || /[\r\n]/.test(apiKey))
+    throw new TypeError("Set a valid OpenAI api_key");
 
-  const boundary = `--------------------------${UUID().replaceAll("-", "").substring(0, 22)}`;
-  const header =
-    `--${boundary}\r\n` +
-    `Content-Disposition: form-data; name="model"\r\n\r\n${model}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Disposition: form-data; name="language"\r\n\r\n${language}\r\n` +
-    `--${boundary}\r\n` +
-    'Content-Disposition: form-data; name="file"; filename="speak.wav"\r\n' +
-    "Content-Type: application/octet-stream\r\n\r\n";
-  const footer = `\r\n--${boundary}--\r\n`;
-
-  const bodyView = new Uint8Array(
-    new ArrayBuffer(header.length + audio.byteLength + footer.length),
-  );
-  let offset = 0;
-  bodyView.set(new Uint8Array(ArrayBuffer.fromString(header)), offset);
-  offset += header.length;
-  bodyView.set(new Uint8Array(audio), offset);
-  offset += audio.byteLength;
-  bodyView.set(new Uint8Array(ArrayBuffer.fromString(footer)), offset);
-
-  const response = await fetch(
-    "https://api.openai.com/v1/audio/transcriptions",
-    {
-      method: "POST",
-      headers: new Headers([
-        ["Content-Type", `multipart/form-data; boundary=${boundary}`],
-        ["Authorization", `Bearer ${apiKey}`],
-      ]),
-      body: bodyView.buffer,
-    },
-  );
-
-  if (response.status === 200) {
-    const obj = await response.json();
-    return obj.text;
+  const { languages, keywords, prompt } = options;
+  const fields = { model, prompt };
+  if (model === "gpt-transcribe") {
+    if (languages != null && language != null)
+      throw new TypeError("Specify either language or languages");
+    const codes = languages ?? (language == null ? [] : [language]);
+    if (
+      !Array.isArray(codes) ||
+      codes.some((code) => typeof code !== "string" || !/^[a-z]{2}$/.test(code))
+    )
+      throw new TypeError("Expected an array of ISO 639-1 language codes");
+    if (
+      keywords != null &&
+      (!Array.isArray(keywords) ||
+        keywords.some(
+          (word) => typeof word !== "string" || /[<>\r\n]/.test(word),
+        ))
+    )
+      throw new TypeError("Expected single-line keywords without < or >");
+    fields.languages = codes;
+    fields.keywords = keywords;
+  } else {
+    if (languages != null || keywords != null)
+      throw new TypeError("languages and keywords require gpt-transcribe");
+    fields.language = language;
   }
-  const obj = await response.json();
-  throw new APIError(response.status, response.statusText, obj);
-}
 
-class APIError extends Error {
-  constructor(status, statusText, obj) {
-    super(`OpenAI API Error: ${status} ${statusText}`);
-    this.status = status;
-    this.statusText = statusText;
-    this.detail = obj.error;
-  }
+  const response = await postMultipart({
+    host: "api.openai.com",
+    path: "/v1/audio/transcriptions",
+    headers: [["Authorization", `Bearer ${apiKey}`]],
+    fields,
+    file: { name: "file", filename, type: mimeType, data: audio },
+  });
+  return parseTranscript("OpenAI", response, raw);
 }
-
-export default transcription;
