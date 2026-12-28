@@ -1,0 +1,241 @@
+diff --git a/build/devices/esp32/targets/m5stack_cores3/host/provider.js b/build/devices/esp32/targets/m5stack_cores3/host/provider.js
+index 892c5cbc9..5e6a3a51b 100644
+--- a/build/devices/esp32/targets/m5stack_cores3/host/provider.js
++++ b/build/devices/esp32/targets/m5stack_cores3/host/provider.js
+@@ -19,6 +19,7 @@
+  */
+ 
+ import RTC from "embedded:RTC/BM8563"
++import config from "mc/config";
+ import Touch from "M5StackCoreS3Touch";
+ import IMU from "embedded:sensor/Accelerometer-Gyroscope-Magnetometer/BMI270";
+ 
+@@ -32,6 +33,7 @@ const device = {
+     },
+     internal: {
+       io: "I2C",
++      port: 0, // The camera shares this bus with touch and power management.
+       data: 12,
+       clock: 11
+     }
+@@ -93,7 +95,7 @@ const device = {
+                 io: device.io.SMBus,
+               }
+             });
+-            result.configure({threshold: 20});
++            result.configure({threshold: config.touchThreshold ?? 20});
+             return result;
+           }
+         },
+diff --git a/build/devices/esp32/targets/m5stack_cores3/manifest.json b/build/devices/esp32/targets/m5stack_cores3/manifest.json
+index 6aadabe79..043629837 100644
+--- a/build/devices/esp32/targets/m5stack_cores3/manifest.json
++++ b/build/devices/esp32/targets/m5stack_cores3/manifest.json
+@@ -143,9 +143,9 @@
+ 			"pclk": 45,
+ 			"href": 38,
+ 			"vsync": 46,
+-			"scl": 11,
+-			"sda": 12,
+-			"i2c_port": 1,
++			"scl": -1,
++			"sda": -1,
++			"i2c_port": 0,
+ 			"d0": 39,
+ 			"d1": 40,
+ 			"d2": 41,
+diff --git a/modules/drivers/sensors/ft6206/ft6206_async.js b/modules/drivers/sensors/ft6206/ft6206_async.js
+index 75e33a71c..589475fba 100644
+--- a/modules/drivers/sensors/ft6206/ft6206_async.js
++++ b/modules/drivers/sensors/ft6206/ft6206_async.js
+@@ -80,9 +80,16 @@ class FT6206  {
+ 			})
+ 		};
+ 
+-		this.#onPoints = () => {
++		this.#onPoints = error => {
+ 			const io = this.#io, data = io.buffer;
+ 			const length = data[0] & 0x0F;			// number of touches
++			// A failed read can leave stale or incomplete coordinates in the buffer.
++			if (error || length > 2) {
++				if (this.#timer)
++					Timer.schedule(this.#timer, 50, 50);
++				this.#onError?.(error ?? new Error("invalid touch count"));
++				return;
++			}
+ 			if (!length) {
+ 				if (this.#timer)
+ 					Timer.schedule(this.#timer, 50, 50);
+diff --git a/modules/embedded/io/image/in/camera/esp32/camera.c b/modules/embedded/io/image/in/camera/esp32/camera.c
+index c8951e8a2..e416c7b2d 100644
+--- a/modules/embedded/io/image/in/camera/esp32/camera.c
++++ b/modules/embedded/io/image/in/camera/esp32/camera.c
+@@ -93,7 +93,7 @@ struct CameraRecord {
+ 	SemaphoreHandle_t	mutex;
+ 	TaskHandle_t		task;
+ 	uint8_t				state;
+-	uint8_t				calling;
++	uint32_t			pending;
+ 
+ 	uint8_t		swap16;
+ 	uint8_t		format;
+@@ -195,20 +195,25 @@ static void deliverCallbacks(void *the, void *refcon, uint8_t *message, uint16_t
+ {
+ 	Camera camera = refcon;
+ 
++	// After close the queued messages own the remaining camera record.
+ 	if (kStateTerminated == camera->state) {
+-		xs_camera_destructor(camera);		//@@??
++		if (!--camera->pending)
++			c_free(camera);
+ 		return;
+ 	}
+ 
+-	if (kStateRunning != camera->state)
++	xSemaphoreTake(camera->mutex, portMAX_DELAY);
++	camera->pending--;
++	if (kStateRunning != camera->state) {
++		xSemaphoreGive(camera->mutex);
+ 		return;
++	}
+ 
+ 	// byte length of the frame read() returns next: the earliest ready frame
+ 	CameraFrame frame = NULL;
+ 	uint32_t byteLength = 0;
+ 	int i;
+ 
+-	xSemaphoreTake(camera->mutex, portMAX_DELAY);
+ 	for (i = 0; i < kCameraFrameCount; i++) {
+ 		if (kCameraStateReady != camera->frames[i].state)
+ 			continue;
+@@ -222,7 +227,6 @@ static void deliverCallbacks(void *the, void *refcon, uint8_t *message, uint16_t
+ 	xsBeginHost(the);
+ 		xsCallFunction1(xsReference(camera->onReadable), camera->object, xsInteger(byteLength));
+ 	xsEndHost(the);
+-	camera->calling = 0;
+ }
+ 
+ static void cameraLoop(void *pvParameter)
+@@ -237,6 +241,11 @@ static void cameraLoop(void *pvParameter)
+ 	}
+ 
+ 	while (true) {
++		// Check for stop and close even when all frame slots are occupied.
++		uint32_t command;
++		if (running && xTaskNotifyWait(0, 0, &command, 0))
++			camera->state = command;
++
+ 		if (kStateClosing == camera->state) {
+ 			xSemaphoreTake(camera->mutex, portMAX_DELAY);
+ 			break;
+@@ -249,6 +258,8 @@ static void cameraLoop(void *pvParameter)
+ 
+ 		if (running || (kStateInitializing == camera->state)) {
+ 			camera_fb_t *fb = esp_camera_fb_get();
++			if (!fb)
++				continue;
+ 			CameraFrame frame = NULL;
+ 			int i;
+ 
+@@ -298,14 +309,20 @@ static void cameraLoop(void *pvParameter)
+ 				}
+ 			}
+ 
++			xSemaphoreTake(camera->mutex, portMAX_DELAY);
+ 			frame->fb = fb;
+ 			frame->data = fb->buf;
+ 			frame->dataLength = fb->len;
+ 			frame->state = kCameraStateReady;
+ 
+-			if (camera->onReadable) {
+-				camera->calling = 1;
+-				modMessagePostToMachine(camera->the, C_NULL, 0, deliverCallbacks, camera);
++			if (camera->onReadable)
++				camera->pending++;
++			xSemaphoreGive(camera->mutex);
++
++			if (camera->onReadable && modMessagePostToMachine(camera->the, C_NULL, 0, deliverCallbacks, camera)) {
++				xSemaphoreTake(camera->mutex, portMAX_DELAY);
++				camera->pending--;
++				xSemaphoreGive(camera->mutex);
+ 			}
+ 		}
+ 
+@@ -449,24 +466,44 @@ void xs_camera_destructor(void *it)
+ 			vSemaphoreDelete(camera->mutex);
+ 		}
+ 
+-		c_free(camera);
++		if (!camera->pending)
++			c_free(camera);
+ 	}
+ }
+ 
++static void releaseFrames(xsMachine *the, Camera camera)
++{
++	xSemaphoreTake(camera->mutex, portMAX_DELAY);
++
++	int i;
++	for (i = 0; i < kCameraFrameCount; i++) {
++		if (camera->frames[i].data) {
++			if (camera->frames[i].hostBuffer) {
++				xsSlot tmp = xsReference(camera->frames[i].hostBuffer);
++				xsmcSetHostBuffer(tmp, NULL, 0);		// detach
++				camera->frames[i].hostBuffer = NULL;
++			}
++			if (camera->frames[i].fb)
++				esp_camera_fb_return(camera->frames[i].fb);
++			camera->frames[i].fb = NULL;
++			camera->frames[i].data = NULL;
++		}
++		camera->frames[i].state = kCameraStateFree;
++	}
++
++	xSemaphoreGive(camera->mutex);
++}
++
+ void xs_camera_close(xsMachine *the)
+ {
+ 	Camera camera = xsmcGetHostData(xsThis);
+ 	if ((camera) && xsmcGetHostDataValidate(xsThis, (void *)&xsCameraHooks)) {
+-	//@@ detach host buffers
+-	//@@ free frameBuffers
++		releaseFrames(the, camera);
+ 
+ 		xsmcSetHostData(xsThis, NULL);
+ 		xsmcSetHostDestructor(xsThis, NULL);
+ 		xsForget(camera->object);
+-		if (camera->calling)
+-			camera->calling = 0;
+-		else
+-			xs_camera_destructor(camera);
++		xs_camera_destructor(camera);
+ 	}
+ }
+ 
+@@ -566,24 +603,7 @@ void xs_camera_stop(xsMachine *the)
+     Camera camera = xsmcGetHostDataValidate(xsThis, (void *)&xsCameraHooks);
+ 	xTaskNotify(camera->task, kStateStopping, eSetValueWithOverwrite);
+ 
+-	xSemaphoreTake(camera->mutex, portMAX_DELAY);
+-
+-	int i;
+-	for (i = 0; i < kCameraFrameCount; i++) {
+-		if (camera->frames[i].data) {
+-			if (camera->frames[i].hostBuffer) {
+-				xsSlot tmp = xsReference(camera->frames[i].hostBuffer);
+-				xsmcSetHostBuffer(tmp, NULL, 0);		// detach
+-			}
+-			if (camera->frames[i].fb)
+-				esp_camera_fb_return(camera->frames[i].fb);
+-			camera->frames[i].fb = NULL;
+-			camera->frames[i].data = NULL;
+-		}
+-		camera->frames[i].state = kCameraStateFree;
+-	}
+-
+-	xSemaphoreGive(camera->mutex);
++	releaseFrames(the, camera);
+ }
+ 
+ void xs_camera_get_format(xsMachine *the)
